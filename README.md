@@ -12,7 +12,7 @@ no rejection sampling — the grid is part of the model, not a tuning parameter.
 
 ```r
 # install.packages("pak")
-pak::pak("adibender/simpexp")
+pak::pak("survival-org/simpexp")
 ```
 
 ## Three interfaces, one engine
@@ -95,7 +95,7 @@ sim_pexp_msm(
 ## Validation
 
 Every claim above is checked against something independent. The article
-[*Validation against other simulators*](https://adibender.github.io/simpexp/articles/validation.html)
+[*Validation against other simulators*](https://survival-org.github.io/simpexp/articles/validation.html)
 implements the same data-generating process in **simpexp** and in another
 package, fits one and the same model to both samples, and compares the
 estimates with each other and with the closed form where one exists:
@@ -119,11 +119,11 @@ as offset, and recover the coefficients.
 
 ## Documentation
 
-* [Getting started](https://adibender.github.io/simpexp/articles/simpexp.html)
-* [Time scales: Markov, semi-Markov, non-Markov](https://adibender.github.io/simpexp/articles/time-scales.html)
-* [Censoring](https://adibender.github.io/simpexp/articles/censoring.html)
-* [Validation against other simulators](https://adibender.github.io/simpexp/articles/validation.html)
-* [Function reference](https://adibender.github.io/simpexp/reference/)
+* [Getting started](https://survival-org.github.io/simpexp/articles/simpexp.html)
+* [Time scales: Markov, semi-Markov, non-Markov](https://survival-org.github.io/simpexp/articles/time-scales.html)
+* [Censoring](https://survival-org.github.io/simpexp/articles/censoring.html)
+* [Validation against other simulators](https://survival-org.github.io/simpexp/articles/validation.html)
+* [Function reference](https://survival-org.github.io/simpexp/reference/)
 
 ## Relation to pammtools
 
