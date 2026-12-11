@@ -1,8 +1,22 @@
 
+<!-- README.md is generated from README.Rmd. Please edit that file. -->
+
 # simpexp
 
 Simulate single-event, competing-risks and multi-state event histories
 from hazards that are **piecewise constant on a time grid**.
+
+The reason to simulate this way is **time-dependency**: effects that
+change over follow-up rather than staying proportional, and event
+histories that remember what happened earlier instead of being Markov.
+What makes that natural here is a **flexible formula interface** for the
+data-generating process, together with the fact that on the interval
+grid the hazards live on, time is just another covariate in the data. A
+non-proportional effect is therefore written as an interaction of time
+with a covariate, in the same formula and alongside every other term –
+there is no special-purpose argument for it and no separate machinery
+behind it. The articles climb towards that one step at a time, adding a
+single kind of complexity at each step.
 
 Each transition is specified by a formula for its log-hazard. Because
 the hazards are piecewise constant by construction, waiting times are
