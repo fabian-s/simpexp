@@ -28,7 +28,8 @@ sim_pexp_msm(
 )
 }
 \arguments{
-\item{formula}{One-sided formula for the log-hazard (single event).}
+\item{formula}{One-sided formula for the log-hazard (single event), or a
+\code{sim_df} to simulate from again.}
 
 \item{data}{A data frame of subjects, one row each. A column \code{id} is added if
 absent. Optional columns \code{from} (initial state) and \code{t_entry} (time of
@@ -47,7 +48,8 @@ ground truth of the data-generating process and are what a model would have
 to recover, so they are useful as oracle features in a simulation study.}
 
 \item{formulas}{A list of one-sided formulas, one per competing cause. Names
-are used as the cause labels, otherwise causes are numbered.}
+are used as the cause labels, otherwise causes are numbered. May also be a
+\code{sim_df}, as for \code{formula}.}
 
 \item{censoring_states}{States that end a trajectory with \code{status = 0}, i.e.
 that encode censoring as a competing event. This is how censoring that
@@ -62,7 +64,7 @@ censoring state to compete with. Names are checked against the states of
 the transitions, as for \code{terminal_states}.}
 
 \item{transitions}{A list of \code{\link[=transition]{transition()}} objects, or of
-\code{list(from, to, formula)}.}
+\code{list(from, to, formula)}. May also be a \code{sim_df}, as for \code{formula}.}
 
 \item{terminal_states}{States that end a trajectory. Defaults to all states
 that have no outgoing transition. Every name must be a state that some
@@ -93,6 +95,24 @@ interval in which the event falls. The grid is therefore part of the model,
 not a numerical tuning parameter: a hazard that varies quickly needs a fine
 grid to be represented faithfully.
 }
+\section{Simulating again from a simulated object}{
+
+The returned object carries its own specification (see \link{sim_df}), so passing
+it back in place of the process draws a new realisation from the same
+data-generating process: \code{sim_pexp(sim)} keeps the same subjects and redraws
+their histories, and \code{sim_pexp(sim, data = new_df)} applies the same hazards
+to new subjects, checked against the covariates the hazards use. Any further
+argument written in the call replaces the stored one, so a scenario can be
+varied -- \code{sim_pexp(sim, cut = finer_grid)} -- without rebuilding it; the
+process itself is not overridable this way. Censoring added by
+\code{\link[=add_censoring]{add_censoring()}} is part of what was recorded and is applied again.
+
+All three functions accept such an object and all three hand it to the same
+regenerator, so an object from \code{sim_pexp_msm()} passed to \code{sim_pexp()} still
+regenerates the full multi-state process. \code{\link[=simulate]{simulate()}} is the same operation
+under the standard generic, with \code{nsim} and \code{seed}.
+}
+
 \examples{
 df <- data.frame(x = rnorm(50))
 
@@ -115,6 +135,8 @@ sim_pexp_msm(
   df, cut = seq(0, 10, by = 0.1)) |> head()
 }
 \seealso{
-\link{time_scales} for what a hazard formula may depend on,
+\link{sim_df} for the returned object, its \code{print()} and \code{summary()}
+methods and the specification it carries, \link{time_scales} for what a hazard
+formula may depend on,
 \code{\link[=add_censoring]{add_censoring()}} for censoring that is not administrative.
 }

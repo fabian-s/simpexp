@@ -205,6 +205,33 @@ cbind(truth = truth, estimate = coef(fit), confint.default(fit))
 A constant baseline hazard was simulated, so no baseline term is needed here.
 With a time-varying baseline, `j` (or a smooth function of interval midpoints) goes into the model -- that is precisely a piecewise exponential additive model.
 
+## What the object knows about itself
+
+The returned object carries the specification it was simulated from, so it can describe itself.
+`print()` keeps that short, and stays short for a simulation of any size:
+
+```{r}
+msm_sim
+```
+
+`summary()` is the longer report: what was realised, how the episodes ended, and -- read off the formulas -- which clock the process runs on and what each hazard depends on.
+
+```{r}
+summary(msm_sim)
+```
+
+Because the specification is there, the object is also the scenario.
+Handing it back draws a new realisation from the same data-generating process, with the same subjects or with new ones:
+
+```{r}
+set.seed(1)
+mean(sim_pexp(sim)$status)
+mean(sim_pexp(sim, data = data.frame(x = rnorm(2000), trt = 1))$status)
+```
+
+Anything written in the call replaces the stored value, so a scenario can be varied without being rebuilt -- `sim_pexp(sim, cut = finer_grid)`.
+`simulate(sim, nsim = 10, seed = 1)` is the same operation under the standard generic, which is the convenient form for a simulation study.
+
 ## Where to go next
 
 * `vignette("hazards")` -- non-linear effects, time-varying effects, stratification and time-dependent covariates for a single event, each fitted back.

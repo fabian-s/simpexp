@@ -75,6 +75,20 @@ If the censoring hazard depends on covariates or on the state of the process, cu
 `add_censoring()` draws the censoring time from a distribution that knows nothing about the subject, so no argument to it can produce a censoring time that competes with the event: competition is a property of the hazards, not of the marginal distribution of the times.
 The right construction is to let censoring be what it is -- another cause, drawn in competition with the event.
 
+Whether that censoring is benign or not is a property of the **formula**, not of the row it produces.
+There is no label on an episode that could say it, because a censoring state with a constant hazard, `add_censoring()` with an exponential rate, and the end of the grid are the same thing statistically.
+What can be read off a formula is which of the names the simulator provides it uses, and that gives four cases:
+
+| censoring hazard | depends on | consequence |
+|---|---|---|
+| `~ log(0.08)` | nothing | censoring is independent of everything |
+| `~ log(0.08) + 0.05 * t` | time only | still independent of the subject |
+| `~ log(0.08) + 0.5 * x` | covariates | dependent, and `x` is observed |
+| `~ log(0.08) + 0.3 * n_visits_ill` | the subject's own history | dependent on the path so far |
+
+`summary()` reports this split for every transition of a simulated object, so the classification does not have to be kept in one's head.
+Note what the last two cases are not: this simulator draws each trajectory from that subject's own covariates and history, so it cannot make censoring depend on the unobserved residual lifetime, and it cannot produce type II censoring, which needs a stopping rule across subjects.
+
 ### A single event
 
 With one event of interest, the process has two causes: the event and loss to follow-up.
@@ -209,6 +223,12 @@ Both end the trajectory, but only the censoring state ends it without an event, 
 
 ```{r}
 table(to = dep_msm$to, status = dep_msm$status, useNA = "ifany")
+```
+
+`summary()` puts the pieces together -- what was realised, where the censoring came from, and what each hazard depends on:
+
+```{r}
+summary(dep_msm)
 ```
 
 ## Which one to use

@@ -53,6 +53,8 @@ time.
 ``` r
 sim <- sim_pexp(~ log(0.1) + 0.05 * t + 0.7 * trt - 0.3 * x, df, cut = cut)
 head(sim, 3)
+#> <sim_df> 3 subjects, 3 episodes
+#> states: 0, 1  |  transitions: 1  |  grid: [0, 10], 100 intervals
 #>   id episode from to tstart    tstop status transition           x trt
 #> 1  1       1    0  1      0 5.069200      1       0->1 -1.74356290   0
 #> 2  2       1    0  1      0 1.503952      1       0->1  0.01410579   0
@@ -78,6 +80,8 @@ stratified baseline is a lookup by group and interval index.
 ``` r
 # the treatment effect wears off
 sim_pexp(~ log(0.1) + (0.9 - 0.15 * t) * trt, df, cut = cut) |> head(2)
+#> <sim_df> 2 subjects, 2 episodes
+#> states: 0, 1  |  transitions: 1  |  grid: [0, 10], 100 intervals
 #>   id episode from   to tstart     tstop status transition           x trt
 #> 1  1       1    0    1      0  2.537641      1       0->1 -1.74356290   0
 #> 2  2       1    0 <NA>      0 10.000000      0       <NA>  0.01410579   0
@@ -88,6 +92,8 @@ rates <- rbind(a = c(0.05, 0.10, 0.18, 0.10, 0.05),
 strata <- data.frame(grp = factor(sample(c("a", "b"), 500, TRUE)))
 sim_pexp(~ log(rates[cbind(grp, interval)]), strata,
          cut = c(0, 1, 2, 4, 7, 10)) |> head(2)
+#> <sim_df> 2 subjects, 2 episodes
+#> states: 0, 1  |  transitions: 1  |  grid: [0, 10], 5 intervals
 #>   id episode from   to tstart      tstop status transition grp
 #> 1  1       1    0    1      0  0.7232588      1       0->1   b
 #> 2  2       1    0 <NA>      0 10.0000000      0       <NA>   a
@@ -103,6 +109,8 @@ is exactly where such a covariate is constant.
 dose <- matrix(rnorm(500 * 100), nrow = 500)   # one value per subject and interval
 sim_pexp(~ log(0.1) + 0.6 * dose[cbind(id, interval)],
          transform(df, id = seq_len(nrow(df))), cut = cut) |> head(2)
+#> <sim_df> 2 subjects, 2 episodes
+#> states: 0, 1  |  transitions: 1  |  grid: [0, 10], 100 intervals
 #>   id episode from   to tstart     tstop status transition           x trt
 #> 1  1       1    0    1      0  1.459767      1       0->1 -1.74356290   0
 #> 2  2       1    0 <NA>      0 10.000000      0       <NA>  0.01410579   0
