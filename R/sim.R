@@ -13,11 +13,29 @@
 #' not a numerical tuning parameter: a hazard that varies quickly needs a fine
 #' grid to be represented faithfully.
 #'
-#' @param formula One-sided formula for the log-hazard (single event).
+#' @section Simulating again from a simulated object:
+#' The returned object carries its own specification (see [sim_df]), so passing
+#' it back in place of the process draws a new realisation from the same
+#' data-generating process: `sim_pexp(sim)` keeps the same subjects and redraws
+#' their histories, and `sim_pexp(sim, data = new_df)` applies the same hazards
+#' to new subjects, checked against the covariates the hazards use. Any further
+#' argument written in the call replaces the stored one, so a scenario can be
+#' varied -- `sim_pexp(sim, cut = finer_grid)` -- without rebuilding it; the
+#' process itself is not overridable this way. Censoring added by
+#' [add_censoring()] is part of what was recorded and is applied again.
+#'
+#' All three functions accept such an object and all three hand it to the same
+#' regenerator, so an object from `sim_pexp_msm()` passed to `sim_pexp()` still
+#' regenerates the full multi-state process. [simulate()] is the same operation
+#' under the standard generic, with `nsim` and `seed`.
+#'
+#' @param formula One-sided formula for the log-hazard (single event), or a
+#'   `sim_df` to simulate from again.
 #' @param formulas A list of one-sided formulas, one per competing cause. Names
-#'   are used as the cause labels, otherwise causes are numbered.
+#'   are used as the cause labels, otherwise causes are numbered. May also be a
+#'   `sim_df`, as for `formula`.
 #' @param transitions A list of [transition()] objects, or of
-#'   `list(from, to, formula)`.
+#'   `list(from, to, formula)`. May also be a `sim_df`, as for `formula`.
 #' @param data A data frame of subjects, one row each. A column `id` is added if
 #'   absent. Optional columns `from` (initial state) and `t_entry` (time of
 #'   entry into that state) allow starting subjects in different states or at
@@ -53,7 +71,9 @@
 #'   the columns of `data`. `status = 0` marks an episode that ended without a
 #'   transition, i.e. censoring, and then `to` is `NA`.
 #'
-#' @seealso [time_scales] for what a hazard formula may depend on,
+#' @seealso [sim_df] for the returned object, its `print()` and `summary()`
+#'   methods and the specification it carries, [time_scales] for what a hazard
+#'   formula may depend on,
 #'   [add_censoring()] for censoring that is not administrative.
 #'
 #' @examples
@@ -78,6 +98,9 @@
 #'   df, cut = seq(0, 10, by = 0.1)) |> head()
 #' @export
 sim_pexp <- function(formula, data, cut, origin = "0", keep_history = FALSE) {
+  if (inherits(formula, "sim_df")) {
+    return(regenerate_sim(formula, caller_args(match.call(), parent.frame(), "formula")))
+  }
   assert_formula(formula)
   sim_event_history(as_transitions(formula, origin), data, cut, origin = origin,
     keep_history = keep_history)
@@ -87,6 +110,9 @@ sim_pexp <- function(formula, data, cut, origin = "0", keep_history = FALSE) {
 #' @export
 sim_pexp_cr <- function(formulas, data, cut, origin = "0",
                         censoring_states = character(), keep_history = FALSE) {
+  if (inherits(formulas, "sim_df")) {
+    return(regenerate_sim(formulas, caller_args(match.call(), parent.frame(), "formulas")))
+  }
   if (inherits(formulas, "formula")) formulas <- list(formulas)
   assert_list(formulas, min.len = 1L, types = "formula")
   sim_event_history(as_transitions(formulas, origin), data, cut, origin = origin,
@@ -98,6 +124,10 @@ sim_pexp_cr <- function(formulas, data, cut, origin = "0",
 sim_pexp_msm <- function(transitions, data, cut, terminal_states = NULL,
                          censoring_states = character(), max_transitions = 100L,
                          keep_history = FALSE) {
+  if (inherits(transitions, "sim_df")) {
+    return(regenerate_sim(transitions,
+      caller_args(match.call(), parent.frame(), "transitions")))
+  }
   sim_event_history(as_transitions(transitions), data, cut,
     terminal_states = terminal_states, censoring_states = censoring_states,
     max_transitions = max_transitions, keep_history = keep_history)
@@ -181,7 +211,21 @@ sim_event_history <- function(trans, data, cut, origin = NULL,
     }
   }
 
-  finalise(episodes, data, covariates, str, censoring_states)
+  spec <- structure(
+    list(
+      transitions      = trans,
+      cut              = cut,
+      origin           = origin,
+      terminal_states  = terminal_states,
+      censoring_states = censoring_states,
+      max_transitions  = max_transitions,
+      keep_history     = keep_history,
+      data             = data,
+      covariates       = covariates,
+      censoring        = NULL),
+    class = "simpexp_spec")
+
+  finalise(episodes, data, covariates, str, spec)
 }
 
 # One round for the subjects that are currently in state `s`.
@@ -234,8 +278,8 @@ sim_one_state <- function(s, idx, data, hist, trans, str, cut, horizon, covariat
     history = update_history(hist, rows, s, to, status, tstop - idx$entry))
 }
 
-finalise <- function(episodes, data, covariates, str,
-                     censoring_states = character()) {
+finalise <- function(episodes, data, covariates, str, spec) {
+  censoring_states <- spec$censoring_states
   out <- do.call(rbind, c(episodes, list(make.row.names = FALSE)))
   out <- out[order(out$id, out$tstart), , drop = FALSE]
   # Entering a censoring state is not an event. `to` keeps the state's name, so
@@ -253,5 +297,5 @@ finalise <- function(episodes, data, covariates, str,
   extra <- setdiff(names(out), c(front, ".row"))
   out <- cbind(out[c(front, extra)], take_rows(data, out$.row, covariates))
   rownames(out) <- NULL
-  structure(out, class = c("sim_df", "data.frame"))
+  structure(out, class = c("sim_df", "data.frame"), simpexp = spec)
 }

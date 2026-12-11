@@ -44,7 +44,8 @@ add_censoring <- function(data, times = NULL, rate = 0.1,
   assert_data_frame(data, min.rows = 1L)
   ids <- unique(data$id)
   if (is.function(times)) times <- times(length(ids))
-  if (is.null(times)) {
+  drawn <- is.null(times)
+  if (drawn) {
     assert_number(rate, lower = 0)
     times <- rexp(length(ids), rate)
   }
@@ -65,5 +66,13 @@ add_censoring <- function(data, times = NULL, rate = 0.1,
   out$transition[censored] <- NA
   if (keep_censoring_time) out$censoring_time <- cens
   rownames(out) <- NULL
+  # Record the step, so that summary() can report it and regeneration from the
+  # object is not silently a regeneration of the uncensored process.
+  if (!is.null(attr(out, "simpexp"))) {
+    attr(out, "simpexp")$censoring <- list(
+      rate = if (drawn) rate else NULL,
+      times = if (drawn) NULL else times,
+      keep_censoring_time = keep_censoring_time)
+  }
   out
 }
