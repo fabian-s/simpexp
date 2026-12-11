@@ -8,5 +8,15 @@
   and history-dependent processes are all expressed the same way. The index of
   the current interval is available as `interval`, so a hazard given as one
   rate per interval needs no closed form.
-* Four vignettes: getting started, time scales, censoring, and a validation
-  study against `msm`, `simsurv` and `gems`.
+* Five vignettes: getting started, specifying hazards, time scales, censoring,
+  and a validation study against `msm`, `simsurv` and `gems`.
+* An episode that enters a state named in `censoring_states` now gets
+  `status = 0`, as documented; it used to get `status = 1`, which made every
+  downstream use of `status` as an event indicator count censoring as an event
+  and inflate estimated hazards. `to` is unchanged and still names the state,
+  so several censoring states remain distinguishable and `to = NA` still means
+  that follow-up ran out. `status == 0` therefore no longer implies that `to`
+  is missing.
+* `sim_pexp_cr()` gains `censoring_states`, so a competing cause can stand for
+  loss to follow-up. `sim_pexp()` has no such argument: one formula is one
+  target state, leaving nothing for a censoring state to compete with.

@@ -10,9 +10,10 @@
 #' be drawn in competition with the event rather than from a distribution that
 #' knows nothing about the subject. Give it its own hazard instead -- for a
 #' single event a second cause in [sim_pexp_cr()], for a multi-state process a
-#' transition into a state named in `censoring_states` of [sim_pexp_msm()].
-#' That is the natural way to express dependent censoring --
-#' \emph{dependent} in the sense of covariates, not of the unobserved future.
+#' further transition -- and name it in `censoring_states`, so that entering it
+#' is reported as censoring rather than as an event. That is the natural way to
+#' express dependent censoring -- \emph{dependent} in the sense of covariates,
+#' not of the unobserved future.
 #'
 #' @param data Simulated event histories, as returned by [sim_pexp()],
 #'   [sim_pexp_cr()] or [sim_pexp_msm()].

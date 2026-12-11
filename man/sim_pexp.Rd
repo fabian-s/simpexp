@@ -8,7 +8,14 @@
 \usage{
 sim_pexp(formula, data, cut, origin = "0", keep_history = FALSE)
 
-sim_pexp_cr(formulas, data, cut, origin = "0", keep_history = FALSE)
+sim_pexp_cr(
+  formulas,
+  data,
+  cut,
+  origin = "0",
+  censoring_states = character(),
+  keep_history = FALSE
+)
 
 sim_pexp_msm(
   transitions,
@@ -42,20 +49,22 @@ to recover, so they are useful as oracle features in a simulation study.}
 \item{formulas}{A list of one-sided formulas, one per competing cause. Names
 are used as the cause labels, otherwise causes are numbered.}
 
+\item{censoring_states}{States that end a trajectory with \code{status = 0}, i.e.
+that encode censoring as a competing event. This is how censoring that
+depends on covariates or on the state of the process is expressed; see
+\code{\link[=add_censoring]{add_censoring()}} for censoring applied after the fact. \code{to} still names
+the state that was entered, which is what tells several censoring states
+apart and what distinguishes a censoring state from an ordinary terminal
+state; \code{to = NA} keeps its meaning of follow-up having run out. Available
+for competing risks and multi-state processes. \code{sim_pexp()} has no such
+argument: one formula is one target state, so there would be nothing for a
+censoring state to compete with.}
+
 \item{transitions}{A list of \code{\link[=transition]{transition()}} objects, or of
 \code{list(from, to, formula)}.}
 
 \item{terminal_states}{States that end a trajectory. Defaults to all states
 that have no outgoing transition.}
-
-\item{censoring_states}{States that end a trajectory and encode censoring as
-a competing event. They end it like a terminal state, but are declared
-separately so that the two can be told apart afterwards: the episode
-entering such a state is reported like any other realised transition, with
-\code{status = 1} and \code{to} the censoring state, so the status used in an
-analysis is derived from \code{to}. This is how censoring that depends on
-covariates or on the state of the process is expressed; see
-\code{\link[=add_censoring]{add_censoring()}} for censoring applied after the fact.}
 
 \item{max_transitions}{Guard against processes that never reach a terminal
 state; a warning is issued if it is hit.}
