@@ -52,7 +52,8 @@ head(sim)
 ```
 
 The output is always in the same long format: one row per episode, with `tstart`, `tstop`, `from`, `to`, `status` and the covariates of the input data.
-`status = 0` marks an episode that ended without a transition, and then `to` is `NA`.
+`status = 0` marks an episode that ended without an event, and then `to` is `NA`: follow-up ran out.
+A state or cause declared as censoring also ends an episode with `status = 0`, but keeps its name in `to`; `vignette("censoring")` is about that.
 For a single event that is all there is to it -- one episode per subject.
 
 ```{r}
@@ -121,6 +122,7 @@ table(cr$to, useNA = "ifany")
 ```
 
 `to` is `NA` exactly for the administratively censored subjects, which is `status == 0`.
+A cause that stands for loss to follow-up rather than for an event is named in `censoring_states`, and then it too ends the episode with `status = 0` while `to` still names it.
 Everything from steps 2 to 4 applies to each cause separately: a cause may have a non-linear effect, a time-varying one, or a stratified baseline, independently of the others.
 
 ## 6. Multi-state processes

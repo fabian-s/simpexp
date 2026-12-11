@@ -148,8 +148,9 @@ All three interfaces return the same long format, one row per episode:
 | id  | episode | from | to  | tstart | tstop | status | transition | …   |
 |-----|---------|------|-----|--------|-------|--------|------------|-----|
 
-`status = 0` marks an episode that ended without a transition, with `to`
-missing.
+`status = 0` marks an episode that ended without an event. Either
+follow-up ran out, and then `to` is missing, or the process entered a
+state declared as censoring, and then `to` names it.
 
 ## Markov, semi-Markov, non-Markov
 
@@ -194,11 +195,15 @@ extra formula:
 
 ``` r
 dep <- sim_pexp_cr(list(event = ~ log(0.15) + 0.8 * x,
-                        lost  = ~ log(0.10) + 0.9 * x), df, cut = cut)
-table(dep$to, useNA = "ifany")
-#> 
-#>     0 event  lost  <NA> 
-#>     0   264   161    75
+                        lost  = ~ log(0.10) + 0.9 * x),
+                   df, cut = cut, censoring_states = "lost")
+table(to = dep$to, status = dep$status, useNA = "ifany")
+#>        status
+#> to        0   1
+#>   0       0   0
+#>   event   0 264
+#>   lost  161   0
+#>   <NA>   75   0
 ```
 
 ## Validation
