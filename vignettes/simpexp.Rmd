@@ -19,24 +19,29 @@ library(simpexp)
 
 ## The idea
 
-A hazard that is constant on the intervals of a grid determines everything else
-in closed form. Its cumulative hazard is piecewise linear, so the waiting time
-can be drawn by inverting it exactly; and when several transitions compete,
-the hazards are constant within the interval in which the event falls, so the
-transition that is realised can be drawn with probabilities proportional to
-them. No quadrature, no root finding, no rejection step.
+A hazard that is constant on the intervals of a grid determines everything else in closed form.
+Its cumulative hazard is piecewise linear, so the waiting time can be drawn by inverting it exactly; and when several transitions compete, the hazards are constant within the interval in which the event falls, so the transition that is realised can be drawn with probabilities proportional to them.
+No quadrature, no root finding, no rejection step.
 
 The grid is therefore part of the model, not a numerical tuning parameter.
-A hazard that varies quickly needs a fine grid to be represented faithfully --
-and the same grid is the one on which piecewise exponential additive models are
-fitted, which is what makes simulation and estimation speak about the same
-quantities.
+A hazard that varies quickly needs a fine grid to be represented faithfully -- and the same grid is the one on which piecewise exponential additive models are fitted, which is what makes simulation and estimation speak about the same quantities.
 
-## Three interfaces, one engine
+## One step at a time
 
 Everything is specified by a one-sided formula for the **log**-hazard.
+This article starts with the simplest case there is -- one event, one episode per subject -- and adds one idea at a time:
 
-### A single event
+1. time to a single event,
+2. non-linear covariate effects,
+3. time-varying effects and stratification,
+4. time-dependent covariates,
+5. competing risks,
+6. multi-state processes.
+
+The first four are four hazards for the same, single event, and the step from one to the next is a change to the formula and nothing else; they are worked through in `vignette("hazards")`.
+The last two add further transitions, and with them the only genuinely new arguments in the package.
+
+## 1. Time to a single event
 
 ```{r}
 df  <- data.frame(x = rnorm(500), trt = rbinom(500, 1, 0.5))
@@ -46,17 +51,16 @@ sim <- sim_pexp(~ log(0.1) + 0.05 * t + 0.7 * trt - 0.3 * x, df, cut = cut)
 head(sim)
 ```
 
-The output is always in the same long format: one row per episode, with
-`tstart`, `tstop`, `from`, `to`, `status` and the covariates of the input data.
-`status = 0` marks an episode that ended without a transition, and then `to` is
-`NA`. For a single event that is all there is to it -- one episode per subject.
+The output is always in the same long format: one row per episode, with `tstart`, `tstop`, `from`, `to`, `status` and the covariates of the input data.
+`status = 0` marks an episode that ended without a transition, and then `to` is `NA`.
+For a single event that is all there is to it -- one episode per subject.
 
 ```{r}
 mean(sim$status)
 ```
 
-A hazard given as one value per interval needs no closed form at all; the
-variable `interval` is the index of the current interval of `cut`:
+Here the baseline rises smoothly through `0.05 * t`.
+A hazard given as one value per interval needs no closed form at all; the variable `interval` is the index of the current interval of `cut`:
 
 ```{r}
 rates <- c(0.05, 0.2, 0.35, 0.2, 0.1)
@@ -64,7 +68,47 @@ sim_pexp(~ log(rates[interval]) + 0.5 * trt, df, cut = c(0, 1, 2, 4, 7, 10)) |>
   head(3)
 ```
 
-### Competing risks
+## 2. Non-linear covariate effects
+
+The right-hand side is ordinary R code, evaluated on the interval-expanded data.
+A non-linear effect is therefore written as a non-linear function, and nothing about the simulation changes:
+
+```{r}
+sim_pexp(~ log(0.1) + 0.8 * sin(x) - 0.2 * x^2, df, cut = cut) |>
+  (\(d) mean(d$status))()
+```
+
+## 3. Time-varying effects and stratification
+
+An effect that changes over follow-up is an interaction with a time scale, and a stratified baseline is a lookup by group and interval index:
+
+```{r}
+# a treatment effect that wears off
+sim_pexp(~ log(0.1) + (0.9 - 0.15 * t) * trt, df, cut = cut) |>
+  (\(d) mean(d$status))()
+
+# one baseline per stratum, with no form imposed across strata
+strata_rates <- rbind(a = c(0.05, 0.10, 0.18, 0.10, 0.05),
+                      b = c(0.20, 0.15, 0.10, 0.15, 0.20))
+dfs <- data.frame(grp = factor(sample(c("a", "b"), 500, TRUE)))
+sim_pexp(~ log(strata_rates[cbind(grp, interval)]), dfs,
+  cut = c(0, 1, 2, 4, 7, 10)) |> head(3)
+```
+
+## 4. Time-dependent covariates
+
+A covariate that changes value during follow-up is read inside the formula, by subject and interval.
+The hazard is evaluated once per interval, which is exactly where a covariate on the same grid is constant:
+
+```{r}
+z <- matrix(rnorm(500 * 100), nrow = 500)   # one value per subject and interval
+sim_pexp(~ log(0.1) + 0.6 * z[cbind(id, interval)],
+  transform(df, id = seq_len(nrow(df))), cut = cut) |> head(3)
+```
+
+`vignette("hazards")` takes steps 2 to 4 at length and fits each of them back.
+
+## 5. Competing risks
 
 One formula per cause; the names become the cause labels.
 
@@ -76,14 +120,13 @@ cr <- sim_pexp_cr(
 table(cr$to, useNA = "ifany")
 ```
 
-`to` is `NA` exactly for the administratively censored subjects, which is
-`status == 0`.
+`to` is `NA` exactly for the administratively censored subjects, which is `status == 0`.
+Everything from steps 2 to 4 applies to each cause separately: a cause may have a non-linear effect, a time-varying one, or a stratified baseline, independently of the others.
 
-### Multi-state processes
+## 6. Multi-state processes
 
-A transition is the triple (origin, target, log-hazard). States may recur: the
-engine keeps drawing until every subject has reached a terminal state, been
-censored, or run out of follow-up.
+A transition is the triple (origin, target, log-hazard).
+States may recur: the engine keeps drawing until every subject has reached a terminal state, been censored, or run out of follow-up.
 
 ```{r}
 msm_sim <- sim_pexp_msm(
@@ -99,20 +142,20 @@ head(msm_sim, 8)
 table(msm_sim$transition, useNA = "ifany")
 ```
 
-States that have no outgoing transition are terminal by default (`dead` here);
-`terminal_states` overrides that.
+States that have no outgoing transition are terminal by default (`dead` here); `terminal_states` overrides that.
 
 ```{r}
 # how often subjects pass through `ill`
 table(table(msm_sim$id[msm_sim$to == "ill" & !is.na(msm_sim$to)]))
 ```
 
+Once a state can be left and re-entered, a new question appears that steps 1 to 5 never raised: what the hazard of a transition is allowed to look back at.
+Using `t` makes the process Markov, `t_sojourn` makes it semi-Markov, and the history features make it non-Markov -- `vignette("time-scales")` is about that choice.
+
 ## Starting elsewhere, starting later
 
-Two optional columns of `data` control where a subject starts: `from` gives the
-initial state and `t_entry` the time at which it was entered. The first
-interval of such a subject starts at its entry time, so entering in the middle
-of an interval is handled exactly rather than rounded to the grid.
+Two optional columns of `data` control where a subject starts: `from` gives the initial state and `t_entry` the time at which it was entered.
+The first interval of such a subject starts at its entry time, so entering in the middle of an interval is handled exactly rather than rounded to the grid.
 
 ```{r}
 staggered <- data.frame(
@@ -131,10 +174,8 @@ sim_pexp_msm(
 
 ## Fitting what was simulated
 
-The point of simulating on a grid is that the same grid carries over to
-estimation. Expand the episodes into intervals, fit a Poisson model with the
-log of the interval length as offset, and the coefficients are the ones that
-were put in.
+The point of simulating on a grid is that the same grid carries over to estimation.
+Expand the episodes into intervals, fit a Poisson model with the log of the interval length as offset, and the coefficients are the ones that were put in.
 
 ```{r}
 truth <- c(intercept = log(0.2), trt = 0.7, x = -0.3)
@@ -160,15 +201,11 @@ cbind(truth = truth, estimate = coef(fit), confint.default(fit))
 ```
 
 A constant baseline hazard was simulated, so no baseline term is needed here.
-With a time-varying baseline, `j` (or a smooth function of interval midpoints)
-goes into the model -- that is precisely a piecewise exponential additive
-model.
+With a time-varying baseline, `j` (or a smooth function of interval midpoints) goes into the model -- that is precisely a piecewise exponential additive model.
 
 ## Where to go next
 
-* `vignette("time-scales")` -- which time scale a hazard may depend on, and
-  how that decides whether the process is Markov, semi-Markov or non-Markov.
-* `vignette("censoring")` -- administrative, random and covariate-dependent
-  censoring.
-* `vignette("validation")` -- the same data-generating process simulated with
-  **simpexp** and with other packages, and the same model fitted to both.
+* `vignette("hazards")` -- non-linear effects, time-varying effects, stratification and time-dependent covariates for a single event, each fitted back.
+* `vignette("time-scales")` -- which time scale a hazard may depend on, and how that decides whether a multi-state process is Markov, semi-Markov or non-Markov.
+* `vignette("censoring")` -- administrative, random and dependent censoring, for a single event and for a multi-state process.
+* `vignette("validation")` -- the same data-generating process simulated with **simpexp** and with other packages, and the same model fitted to both.

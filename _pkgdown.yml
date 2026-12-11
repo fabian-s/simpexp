@@ -17,6 +17,8 @@ navbar:
     articles:
       text: Articles
       menu:
+      - text: Specifying hazards
+        href: articles/hazards.html
       - text: Time scales - Markov, semi-Markov, non-Markov
         href: articles/time-scales.html
       - text: Censoring
@@ -47,8 +49,13 @@ reference:
 
 articles:
   - title: Articles
+    desc: >
+      In reading order: a single event first, then the shapes a hazard can
+      take, then the extra time scales that recurrent states bring, then
+      censoring, then the comparisons against other simulators.
     navbar: ~
     contents:
+      - hazards
       - time-scales
       - censoring
       - validation
