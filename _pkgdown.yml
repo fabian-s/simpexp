@@ -43,6 +43,13 @@ reference:
   - title: Censor
     contents:
       - add_censoring
+  - title: Inspect and simulate again
+    desc: >
+      The returned object carries the specification it was simulated from, so
+      it can describe itself and be simulated from again.
+    contents:
+      - sim_df
+      - simulate.sim_df
   - title: Package
     contents:
       - simpexp-package

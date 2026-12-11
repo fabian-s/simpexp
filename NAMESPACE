@@ -2,6 +2,10 @@
 
 S3method(format,pexp_transition)
 S3method(print,pexp_transition)
+S3method(print,sim_df)
+S3method(print,summary.sim_df)
+S3method(simulate,sim_df)
+S3method(summary,sim_df)
 export(add_censoring)
 export(sim_pexp)
 export(sim_pexp_cr)
@@ -10,5 +14,6 @@ export(transition)
 import(checkmate)
 importFrom(stats,
   rexp,
-  runif
+  runif,
+  simulate
 )
