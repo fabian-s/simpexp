@@ -35,10 +35,12 @@ drops everything after it.
 }
 \details{
 Censoring that depends on covariates or on the state of the process does not
-need this function: give the process a transition into a censoring state and
-name that state in \code{censoring_states} of \code{\link[=sim_pexp_msm]{sim_pexp_msm()}}. The engine then
-draws the censoring time from its own hazard, in competition with the other
-transitions, which is the natural way to express dependent censoring --
+need this function, and cannot be produced by it: the censoring time has to
+be drawn in competition with the event rather than from a distribution that
+knows nothing about the subject. Give it its own hazard instead -- for a
+single event a second cause in \code{\link[=sim_pexp_cr]{sim_pexp_cr()}}, for a multi-state process a
+transition into a state named in \code{censoring_states} of \code{\link[=sim_pexp_msm]{sim_pexp_msm()}}.
+That is the natural way to express dependent censoring --
 \emph{dependent} in the sense of covariates, not of the unobserved future.
 }
 \examples{

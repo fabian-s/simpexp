@@ -48,9 +48,13 @@ are used as the cause labels, otherwise causes are numbered.}
 \item{terminal_states}{States that end a trajectory. Defaults to all states
 that have no outgoing transition.}
 
-\item{censoring_states}{States that end a trajectory with \code{status = 0}, i.e.
-that encode censoring as a competing event. This is how censoring that
-depends on covariates or on the state of the process is expressed; see
+\item{censoring_states}{States that end a trajectory and encode censoring as
+a competing event. They end it like a terminal state, but are declared
+separately so that the two can be told apart afterwards: the episode
+entering such a state is reported like any other realised transition, with
+\code{status = 1} and \code{to} the censoring state, so the status used in an
+analysis is derived from \code{to}. This is how censoring that depends on
+covariates or on the state of the process is expressed; see
 \code{\link[=add_censoring]{add_censoring()}} for censoring applied after the fact.}
 
 \item{max_transitions}{Guard against processes that never reach a terminal

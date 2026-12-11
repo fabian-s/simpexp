@@ -28,9 +28,13 @@
 #' @param origin Label of the initial state (single event and competing risks).
 #' @param terminal_states States that end a trajectory. Defaults to all states
 #'   that have no outgoing transition.
-#' @param censoring_states States that end a trajectory with `status = 0`, i.e.
-#'   that encode censoring as a competing event. This is how censoring that
-#'   depends on covariates or on the state of the process is expressed; see
+#' @param censoring_states States that end a trajectory and encode censoring as
+#'   a competing event. They end it like a terminal state, but are declared
+#'   separately so that the two can be told apart afterwards: the episode
+#'   entering such a state is reported like any other realised transition, with
+#'   `status = 1` and `to` the censoring state, so the status used in an
+#'   analysis is derived from `to`. This is how censoring that depends on
+#'   covariates or on the state of the process is expressed; see
 #'   [add_censoring()] for censoring applied after the fact.
 #' @param max_transitions Guard against processes that never reach a terminal
 #'   state; a warning is issued if it is hit.

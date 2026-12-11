@@ -6,10 +6,12 @@
 #' drops everything after it.
 #'
 #' Censoring that depends on covariates or on the state of the process does not
-#' need this function: give the process a transition into a censoring state and
-#' name that state in `censoring_states` of [sim_pexp_msm()]. The engine then
-#' draws the censoring time from its own hazard, in competition with the other
-#' transitions, which is the natural way to express dependent censoring --
+#' need this function, and cannot be produced by it: the censoring time has to
+#' be drawn in competition with the event rather than from a distribution that
+#' knows nothing about the subject. Give it its own hazard instead -- for a
+#' single event a second cause in [sim_pexp_cr()], for a multi-state process a
+#' transition into a state named in `censoring_states` of [sim_pexp_msm()].
+#' That is the natural way to express dependent censoring --
 #' \emph{dependent} in the sense of covariates, not of the unobserved future.
 #'
 #' @param data Simulated event histories, as returned by [sim_pexp()],

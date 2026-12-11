@@ -11,19 +11,21 @@ vignette: >
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 7,
   fig.height = 4, fig.align = "center")
 set.seed(20261102)
+has <- function(...) all(vapply(c(...), requireNamespace, logical(1), quietly = TRUE))
 ```
 
 ```{r}
 library(simpexp)
 ```
 
-There are three kinds of censoring, and they are three different things, not
-three settings of one option.
+There are three kinds of censoring, and they are three different things, not three settings of one option.
+Administrative censoring is a property of the study window, independent random censoring is a second, unrelated clock, and dependent censoring is part of the process that generates the data.
+Only the third one changes what a correct estimator has to do, which is why it is the one worth getting right in a simulation.
 
 ## Administrative censoring happens by itself
 
-The last value of `cut` is the end of follow-up. Whoever has not had an event
-by then gets `status = 0` and `to = NA`.
+The last value of `cut` is the end of follow-up.
+Whoever has not had an event by then gets `status = 0` and `to = NA`.
 
 ```{r}
 df  <- data.frame(x = rnorm(2000))
@@ -34,10 +36,8 @@ range(sim$tstop[sim$status == 0])
 
 ## Random censoring: cut the trajectories afterwards
 
-If the censoring time is independent of everything in the process, drawing it
-separately and cutting the trajectories is correct and simple. That is what
-`add_censoring()` does: it shortens the episode containing the censoring time
-and drops everything after it.
+If the censoring time is independent of everything in the process, drawing it separately and cutting the trajectories is correct and simple.
+That is what `add_censoring()` does: it shortens the episode containing the censoring time and drops everything after it.
 
 ```{r}
 cens <- add_censoring(sim, rate = 0.15, keep_censoring_time = TRUE)
@@ -45,15 +45,13 @@ head(cens[c("id", "tstart", "tstop", "status", "censoring_time")], 5)
 mean(cens$status)
 ```
 
-Any distribution will do -- pass the times directly, for instance for a
-staggered end of follow-up:
+Any distribution will do -- pass the times directly, for instance for a staggered end of follow-up:
 
 ```{r}
 add_censoring(sim, times = runif(nrow(df), 2, 10)) |> (\(d) mean(d$status))()
 ```
 
-On a multi-state process the cut falls wherever the censoring time lands, and
-the later episodes of that subject disappear:
+On a multi-state process the cut falls wherever the censoring time lands, and the later episodes of that subject disappear:
 
 ```{r}
 msm_sim <- sim_pexp_msm(
@@ -73,14 +71,98 @@ rbind(uncensored = n_episodes(msm_sim), censored = n_episodes(cens_msm))
 
 ## Dependent censoring belongs in the process
 
-If the censoring hazard depends on covariates or on the state of the process,
-cutting afterwards is the wrong construction: the censoring time would have to
-be drawn in competition with the other transitions, not independently of them.
-Express it as what it is -- a transition into a state that ends the trajectory
-without an event:
+If the censoring hazard depends on covariates or on the state of the process, cutting afterwards is the wrong construction.
+`add_censoring()` draws the censoring time from a distribution that knows nothing about the subject, so no argument to it can produce a censoring time that competes with the event: competition is a property of the hazards, not of the marginal distribution of the times.
+The right construction is to let censoring be what it is -- another cause, drawn in competition with the event.
+
+### A single event
+
+With one event of interest, the process has two causes: the event and loss to follow-up.
+That is `sim_pexp_cr()` with a second formula, and the dependence on covariates goes into it exactly as it would into any other hazard.
 
 ```{r}
-dep <- sim_pexp_msm(
+n    <- 10000
+grid <- seq(0, 10, by = 0.1)
+dat <- data.frame(id = 1:n, frail = rbinom(n, 1, 0.5))
+
+dep <- sim_pexp_cr(
+  list(event = ~ log(0.10) + 1.0 * frail,
+       lost  = ~ log(0.08) + 1.2 * frail),
+  dat, cut = grid)
+table(to = dep$to, useNA = "ifany")
+```
+
+Frail subjects are twice as likely to have the event and three times as likely to disappear before it.
+`sim_pexp_cr()` reports both as what they are, a realised cause with `status = 1`; which of the causes counts as an event is a matter of the analysis, not of the simulation, so the recoding is explicit:
+
+```{r}
+dep$event <- as.integer(!is.na(dep$to) & dep$to == "event")
+head(dep[c("id", "tstart", "tstop", "to", "status", "event", "frail")], 4)
+c(events = mean(dep$event), administrative = mean(is.na(dep$to)))
+```
+
+Both hazards are constant within each group, so the occurrence/exposure rates per group are the specification read back off the data:
+
+```{r}
+oe <- function(d, cause) sum(d$to == cause, na.rm = TRUE) / sum(d$tstop - d$tstart)
+do.call(rbind, lapply(0:1, function(k) {
+  e <- dep[dep$frail == k, ]
+  data.frame(frail = k,
+    event = oe(e, "event"), event_truth = 0.10 * exp(1.0 * k),
+    lost  = oe(e, "lost"),  lost_truth  = 0.08 * exp(1.2 * k))
+})) |> print(digits = 3, row.names = FALSE)
+```
+
+What makes this worth simulating is that it breaks an estimator that independent censoring leaves alone.
+The frail subjects leave early, so the risk set drifts towards the low-risk group and a marginal Kaplan-Meier curve is biased upwards.
+Replacing the dependent censoring by independent censoring of the same average strength removes the bias, and the event process is identical in both:
+
+```{r, eval = has("survival")}
+library(survival)
+
+indep <- add_censoring(sim_pexp(~ log(0.10) + 1.0 * frail, dat, cut = grid),
+  rate = 0.08 * mean(exp(1.2 * dat$frail)))
+
+S_true <- function(t) mean(exp(-0.10 * exp(1.0 * dat$frail) * t))
+tt     <- c(1, 2, 4, 6)
+km_d   <- summary(survfit(Surv(tstop, event) ~ 1, data = dep), times = tt)
+km_i   <- summary(survfit(Surv(tstop, status) ~ 1, data = indep), times = tt)
+
+round(cbind(t = tt, truth = sapply(tt, S_true),
+  dependent = km_d$surv, se = km_d$std.err,
+  independent = km_i$surv, se = km_i$std.err), 4)
+```
+
+Read it against the standard errors.
+Expressed as deviations from the truth in units of the standard error, the independent case fluctuates around zero, while the dependent case drifts away monotonically and reaches several standard errors by `t = 6`:
+
+```{r, eval = has("survival")}
+z <- rbind(
+  dependent   = (km_d$surv - sapply(tt, S_true)) / km_d$std.err,
+  independent = (km_i$surv - sapply(tt, S_true)) / km_i$std.err)
+round(`colnames<-`(z, paste0("t=", tt)), 2)
+```
+
+The bias is not a defect of Kaplan-Meier, it is the price of ignoring `frail`.
+Conditioning on it is enough to repair the estimate, because the censoring is dependent only through that covariate:
+
+```{r, eval = has("survival")}
+km_g <- survfit(Surv(tstop, event) ~ frail, data = dep)
+s    <- summary(km_g, times = c(2, 4, 6))
+data.frame(strata = s$strata, t = s$time, km = round(s$surv, 4),
+  truth = round(exp(-0.10 * exp(1.0 * rep(0:1, each = 3)) * s$time), 4)) |>
+  print(row.names = FALSE)
+```
+
+That is the pair of comparisons a simulation study of dependent censoring needs: one sample where the censoring mechanism is benign, one where it is not, and the same event process underneath both.
+
+### A multi-state process
+
+The construction generalises without a new idea: censoring is a transition like any other, competing with the transitions out of whichever state the subject currently occupies.
+Its hazard may therefore depend on the state as well as on covariates, which is what makes the multi-state case more than a relabelling.
+
+```{r}
+dep_msm <- sim_pexp_msm(
   list(
     transition("healthy", "ill",     ~ log(0.3)),
     transition("healthy", "dropout", ~ log(0.08) + 0.5 * x),
@@ -90,36 +172,38 @@ dep <- sim_pexp_msm(
   cut = seq(0, 10, by = 0.1),
   censoring_states = "dropout")
 
-table(dep$to, dep$status, useNA = "ifany")
+table(dep_msm$to, useNA = "ifany")
 ```
 
-Subjects who reach `dropout` get `status = 0`, like any other censored
-subject, but their censoring time came out of the process: it is three times
-as likely while ill, and it depends on `x`. That dependence is visible in the
-data:
+The censoring time now comes out of the process: it is more than twice as likely while ill, and it depends on `x`.
+That dependence is visible in the data:
 
 ```{r}
 drop_rate <- function(d, state) {
   e <- d[d$from == state, ]
   sum(e$to == "dropout", na.rm = TRUE) / sum(e$tstop - e$tstart)
 }
-c(healthy = drop_rate(dep, "healthy"), ill = drop_rate(dep, "ill"))
+c(healthy = drop_rate(dep_msm, "healthy"), ill = drop_rate(dep_msm, "ill"))
 ```
 
-The two rates are the covariate-averaged versions of `0.08 * exp(0.5 * x)` and
-`0.20 * exp(0.5 * x)`, i.e. about `exp(0.125)` times the baseline for standard
-normal `x`.
+The two rates are the covariate-averaged versions of `0.08 * exp(0.5 * x)` and `0.20 * exp(0.5 * x)`, i.e. about `exp(0.125)` times the baseline for standard normal `x`.
 
 ```{r}
 c(healthy = 0.08, ill = 0.20) * exp(0.5^2 / 2)
+```
+
+`censoring_states` is what distinguishes `dropout` from an ordinary absorbing state: it ends the trajectory, like a terminal state, but it is declared separately so that the two can be told apart afterwards.
+As with `sim_pexp_cr()`, the episode that enters it is reported as a realised transition, so the analysis status is derived from `to`:
+
+```{r}
+dep_msm$event <- as.integer(!is.na(dep_msm$to) & dep_msm$to == "dead")
+table(to = dep_msm$to, event = dep_msm$event, useNA = "ifany")
 ```
 
 ## Which one to use
 
 * **administrative** -- set the end of `cut`; nothing else to do.
 * **independent random** -- `add_censoring()`.
-* **depends on covariates or state** -- a transition into a
-  `censoring_states` state.
+* **depends on covariates or state** -- a censoring cause in `sim_pexp_cr()`, or a transition into a `censoring_states` state in `sim_pexp_msm()`.
 
-Only the third kind changes what a correct estimator must do, which is exactly
-why it should not be faked by the first two.
+Only the third kind changes what a correct estimator must do, which is exactly why it should not be faked by the first two.
