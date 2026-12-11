@@ -129,3 +129,34 @@ test_that("several censoring states stay distinguishable", {
   expect_gt(sum(sim$to == "lost", na.rm = TRUE), 0L)
   expect_true(all(sim$status[!is.na(sim$to) & sim$to == "event"] == 1L))
 })
+
+test_that("a state name that no transition mentions is rejected", {
+  dat   <- data.frame(id = 1:50)
+  cut   <- seq(0, 5, by = 0.5)
+  trans <- list(
+    transition("healthy", "ill",     ~ log(0.3)),
+    transition("healthy", "dropout", ~ log(0.1)),
+    transition("ill",     "dead",    ~ log(0.2)))
+
+  # a typo used to be silent: the name matched no state, so the argument that
+  # was meant to mark censoring simply did nothing
+  expect_error(
+    sim_pexp_msm(trans, dat, cut, censoring_states = "droput"),
+    "`censoring_states` names state(s) that no transition mentions: droput",
+    fixed = TRUE)
+  expect_error(
+    sim_pexp_msm(trans, dat, cut, terminal_states = "ded"),
+    "`terminal_states` names state(s) that no transition mentions: ded",
+    fixed = TRUE)
+  expect_error(
+    sim_pexp_cr(list(relapse = ~ log(0.1), cens = ~ log(0.05)), dat, cut,
+      censoring_states = "censoring"),
+    "Known states: 0, relapse, cens", fixed = TRUE)
+
+  # the message lists what the caller could have meant
+  expect_error(sim_pexp_msm(trans, dat, cut, censoring_states = "droput"),
+    "Known states: healthy, ill, dropout, dead", fixed = TRUE)
+
+  expect_silent(sim_pexp_msm(trans, dat, cut, censoring_states = "dropout"))
+  expect_silent(sim_pexp_msm(trans, dat, cut, censoring_states = character()))
+})

@@ -20,3 +20,7 @@
 * `sim_pexp_cr()` gains `censoring_states`, so a competing cause can stand for
   loss to follow-up. `sim_pexp()` has no such argument: one formula is one
   target state, leaving nothing for a censoring state to compete with.
+* `terminal_states` and `censoring_states` are checked against the states the
+  transitions mention. A misspelled name used to match no state and leave the
+  argument without effect, which is the failure mode the `status` fix above
+  removes, in a quieter form.

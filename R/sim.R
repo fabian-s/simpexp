@@ -27,7 +27,9 @@
 #'   administrative censoring.
 #' @param origin Label of the initial state (single event and competing risks).
 #' @param terminal_states States that end a trajectory. Defaults to all states
-#'   that have no outgoing transition.
+#'   that have no outgoing transition. Every name must be a state that some
+#'   transition mentions; a name that matches none is an error rather than a
+#'   silently ineffective argument.
 #' @param censoring_states States that end a trajectory with `status = 0`, i.e.
 #'   that encode censoring as a competing event. This is how censoring that
 #'   depends on covariates or on the state of the process is expressed; see
@@ -37,7 +39,8 @@
 #'   state; `to = NA` keeps its meaning of follow-up having run out. Available
 #'   for competing risks and multi-state processes. `sim_pexp()` has no such
 #'   argument: one formula is one target state, so there would be nothing for a
-#'   censoring state to compete with.
+#'   censoring state to compete with. Names are checked against the states of
+#'   the transitions, as for `terminal_states`.
 #' @param max_transitions Guard against processes that never reach a terminal
 #'   state; a warning is issued if it is hit.
 #' @param keep_history Append the history features that the hazards were
@@ -112,8 +115,10 @@ sim_event_history <- function(trans, data, cut, origin = NULL,
   horizon <- cut[length(cut)]
   str   <- transition_structure(trans)
   assert_character(censoring_states, any.missing = FALSE)
+  check_states(censoring_states, str$states, "censoring_states")
   if (is.null(terminal_states)) terminal_states <- str$absorbing
   terminal_states <- as.character(terminal_states)
+  check_states(terminal_states, str$states, "terminal_states")
   assert_int(max_transitions, lower = 1L)
   assert_flag(keep_history)
 

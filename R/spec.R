@@ -95,3 +95,15 @@ transition_structure <- function(trans) {
     by_origin = split(seq_along(trans), factor(from, levels = unique(from)))
   )
 }
+
+# Reject state names that no transition mentions. A typo here would otherwise be
+# silent: the name simply never matches a state, so the argument has no effect.
+check_states <- function(x, states, what) {
+  unknown <- setdiff(x, states)
+  if (length(unknown)) {
+    stop("`", what, "` names state(s) that no transition mentions: ",
+      paste(unknown, collapse = ", "), ".\nKnown states: ",
+      paste(states, collapse = ", "), ".", call. = FALSE)
+  }
+  invisible(x)
+}

@@ -58,13 +58,16 @@ apart and what distinguishes a censoring state from an ordinary terminal
 state; \code{to = NA} keeps its meaning of follow-up having run out. Available
 for competing risks and multi-state processes. \code{sim_pexp()} has no such
 argument: one formula is one target state, so there would be nothing for a
-censoring state to compete with.}
+censoring state to compete with. Names are checked against the states of
+the transitions, as for \code{terminal_states}.}
 
 \item{transitions}{A list of \code{\link[=transition]{transition()}} objects, or of
 \code{list(from, to, formula)}.}
 
 \item{terminal_states}{States that end a trajectory. Defaults to all states
-that have no outgoing transition.}
+that have no outgoing transition. Every name must be a state that some
+transition mentions; a name that matches none is an error rather than a
+silently ineffective argument.}
 
 \item{max_transitions}{Guard against processes that never reach a terminal
 state; a warning is issued if it is hit.}
