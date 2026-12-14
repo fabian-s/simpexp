@@ -26,109 +26,37 @@ grid.
 pak::pak("survival-org/simpexp")
 ```
 
-## Examples: from a single event to a multi-state process
+## Examples
 
-Examples 1 to 4 simulate a single event with `sim_pexp()` and differ in
-the formula for the log-hazard. Competing risks (`sim_pexp_cr()`) and
-multi-state processes (`sim_pexp_msm()`) take one such formula per
-transition. In a formula, `t` is the end of the current interval of
-`cut`.
+For a single event, `sim_pexp()` takes one formula for the log-hazard.
+The formula is ordinary R code, and `t` is the end of the current
+interval of `cut`. Here the baseline hazard increases over time, `x` has
+a non-linear effect, and the treatment effect declines and changes sign
+at `t = 6`:
 
 ``` r
 library(simpexp)
 
 df  <- data.frame(x = rnorm(500), trt = rbinom(500, 1, 0.5))
 cut <- seq(0, 10, by = 0.1)
-```
 
-### 1. Time to a single event
-
-A baseline hazard that increases over time, with linear covariate
-effects on the log-hazard.
-
-``` r
-sim <- sim_pexp(~ log(0.1) + 0.05 * t + 0.7 * trt - 0.3 * x, df, cut = cut)
+sim <- sim_pexp(~ log(0.1) + 0.05 * t + 0.8 * sin(x) + (0.9 - 0.15 * t) * trt,
+                df, cut = cut)
 head(sim, 3)
 #> # A sim_df: 3 × 10
 #> # states: 0, 1  |  transitions: 1  |  grid: [0, 10], 100 intervals
-#>   id episode from to tstart    tstop status transition           x trt
-#> 1  1       1    0  1      0 5.069200      1       0->1 -1.74356290   0
-#> 2  2       1    0  1      0 1.503952      1       0->1  0.01410579   0
-#> 3  3       1    0  1      0 2.160038      1       0->1 -2.21181698   0
-```
-
-### 2. Non-linear covariate effects
-
-The formula is ordinary R code, so a non-linear effect is written as a
-non-linear function.
-
-``` r
-sim_pexp(~ log(0.1) + 0.8 * sin(x) - 0.2 * x^2, df, cut = cut) |>
-  (\(d) mean(d$status))()
-#> [1] 0.556
-```
-
-### 3. Time-varying effects and stratification
-
-An effect that changes over time is an interaction with `t`; a
-stratified baseline is a lookup by group and interval index.
-
-``` r
-# the treatment effect declines and changes sign at t = 6
-sim_pexp(~ log(0.1) + (0.9 - 0.15 * t) * trt, df, cut = cut) |> head(2)
-#> # A sim_df: 2 × 10
-#> # states: 0, 1  |  transitions: 1  |  grid: [0, 10], 100 intervals
 #>   id episode from   to tstart     tstop status transition           x trt
-#> 1  1       1    0    1      0  2.537641      1       0->1 -1.74356290   0
-#> 2  2       1    0 <NA>      0 10.000000      0       <NA>  0.01410579   0
-
-# one baseline per stratum, given as rates rather than a closed form
-rates <- rbind(a = c(0.05, 0.10, 0.18, 0.10, 0.05),
-               b = c(0.20, 0.15, 0.10, 0.15, 0.20))
-strata <- data.frame(grp = factor(sample(c("a", "b"), 500, TRUE)))
-sim_pexp(~ log(rates[cbind(grp, interval)]), strata,
-         cut = c(0, 1, 2, 4, 7, 10)) |> head(2)
-#> # A sim_df: 2 × 9
-#> # states: 0, 1  |  transitions: 1  |  grid: [0, 10], 5 intervals
-#>   id episode from   to tstart      tstop status transition grp
-#> 1  1       1    0    1      0  0.7232588      1       0->1   b
-#> 2  2       1    0 <NA>      0 10.0000000      0       <NA>   a
+#> 1  1       1    0 <NA>      0 10.000000      0       <NA> -1.74356290   0
+#> 2  2       1    0    1      0  1.481605      1       0->1  0.01410579   0
+#> 3  3       1    0    1      0  7.019867      1       0->1 -2.21181698   0
 ```
 
-### 4. Time-dependent covariates
-
-A covariate that changes over follow-up is read inside the formula, by
-subject and interval. The covariate is treated as constant within each
-interval of `cut`.
-
-``` r
-dose <- matrix(rnorm(500 * 100), nrow = 500)   # one value per subject and interval
-sim_pexp(~ log(0.1) + 0.6 * dose[cbind(id, interval)],
-         transform(df, id = seq_len(nrow(df))), cut = cut) |> head(2)
-#> # A sim_df: 2 × 10
-#> # states: 0, 1  |  transitions: 1  |  grid: [0, 10], 100 intervals
-#>   id episode from   to tstart     tstop status transition           x trt
-#> 1  1       1    0    1      0  1.459767      1       0->1 -1.74356290   0
-#> 2  2       1    0 <NA>      0 10.000000      0       <NA>  0.01410579   0
-```
-
-### 5. Competing risks
-
-One formula per cause; the names become the cause labels.
-
-``` r
-cr <- sim_pexp_cr(list(relapse = ~ log(0.1) + 0.5 * trt,
-                       death   = ~ log(0.03) - 0.2 * x), df, cut = cut)
-table(cr$to, useNA = "ifany")
-#> 
-#>       0 relapse   death    <NA> 
-#>       0     339      55     106
-```
-
-### 6. Multi-state processes
-
-A transition is the triple (origin, target, log-hazard). States may
-recur, and a hazard may look back at the history of the process.
+Competing risks (`sim_pexp_cr()`) and multi-state processes
+(`sim_pexp_msm()`) take one such formula per transition. `sim_pexp_cr()`
+expects a named list with one formula per cause, `sim_pexp_msm()` a list
+of `transition(from, to, formula)`. States may recur, and a hazard may
+also depend on the time spent in the current state or on the earlier
+history:
 
 ``` r
 msm_sim <- sim_pexp_msm(
@@ -142,8 +70,14 @@ msm_sim <- sim_pexp_msm(
 table(msm_sim$transition, useNA = "ifany")
 #> 
 #>  healthy->ill healthy->dead  ill->healthy     ill->dead          <NA> 
-#>          1047            58           821            87           355
+#>          1095            50           850            94           356
 ```
+
+[Getting
+started](https://survival-org.github.io/simpexp/articles/simpexp.html)
+goes from a single event to a multi-state process step by step,
+including stratified baselines, time-dependent covariates and competing
+risks.
 
 ## One output format
 
@@ -187,9 +121,9 @@ Follow-up ends at the last value of `cut` (administrative censoring).
 
 ``` r
 add_censoring(sim, rate = 0.1) |> (\(d) mean(d$status))()
-#> [1] 0.588
+#> [1] 0.566
 add_censoring(sim, times = runif(500, 2, 10)) |> (\(d) mean(d$status))()
-#> [1] 0.626
+#> [1] 0.592
 ```
 
 Censoring that depends on covariates or on the state of the process can
@@ -205,9 +139,9 @@ table(to = dep$to, status = dep$status, useNA = "ifany")
 #>        status
 #> to        0   1
 #>   0       0   0
-#>   event   0 264
-#>   lost  161   0
-#>   <NA>   75   0
+#>   event   0 248
+#>   lost  183   0
+#>   <NA>   69   0
 ```
 
 ## Validation
@@ -240,7 +174,7 @@ with log exposure as offset.
 
 - [Getting
   started](https://survival-org.github.io/simpexp/articles/simpexp.html)
-  – the six examples above in more detail.
+  – from a single event to a multi-state process in six steps.
 - [Specifying
   hazards](https://survival-org.github.io/simpexp/articles/hazards.html)
   – non-linear effects, time-varying effects, stratification and
