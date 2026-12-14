@@ -17,6 +17,8 @@ navbar:
     articles:
       text: Articles
       menu:
+      - text: Specifying hazards
+        href: articles/hazards.html
       - text: Time scales - Markov, semi-Markov, non-Markov
         href: articles/time-scales.html
       - text: Censoring
@@ -41,14 +43,26 @@ reference:
   - title: Censor
     contents:
       - add_censoring
+  - title: Inspect and simulate again
+    desc: >
+      The returned object carries the specification it was simulated from, so
+      it can describe itself and be simulated from again.
+    contents:
+      - sim_df
+      - simulate.sim_df
   - title: Package
     contents:
       - simpexp-package
 
 articles:
   - title: Articles
+    desc: >
+      In reading order: a single event first, then the shapes a hazard can
+      take, then the extra time scales that recurrent states bring, then
+      censoring, then the comparisons against other simulators.
     navbar: ~
     contents:
+      - hazards
       - time-scales
       - censoring
       - validation

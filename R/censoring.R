@@ -6,11 +6,14 @@
 #' drops everything after it.
 #'
 #' Censoring that depends on covariates or on the state of the process does not
-#' need this function: give the process a transition into a censoring state and
-#' name that state in `censoring_states` of [sim_pexp_msm()]. The engine then
-#' draws the censoring time from its own hazard, in competition with the other
-#' transitions, which is the natural way to express dependent censoring --
-#' \emph{dependent} in the sense of covariates, not of the unobserved future.
+#' need this function, and cannot be produced by it: the censoring time has to
+#' be drawn in competition with the event rather than from a distribution that
+#' knows nothing about the subject. Give it its own hazard instead -- for a
+#' single event a second cause in [sim_pexp_cr()], for a multi-state process a
+#' further transition -- and name it in `censoring_states`, so that entering it
+#' is reported as censoring rather than as an event. That is the natural way to
+#' express dependent censoring -- \emph{dependent} in the sense of covariates,
+#' not of the unobserved future.
 #'
 #' @param data Simulated event histories, as returned by [sim_pexp()],
 #'   [sim_pexp_cr()] or [sim_pexp_msm()].
@@ -41,7 +44,8 @@ add_censoring <- function(data, times = NULL, rate = 0.1,
   assert_data_frame(data, min.rows = 1L)
   ids <- unique(data$id)
   if (is.function(times)) times <- times(length(ids))
-  if (is.null(times)) {
+  drawn <- is.null(times)
+  if (drawn) {
     assert_number(rate, lower = 0)
     times <- rexp(length(ids), rate)
   }
@@ -62,5 +66,13 @@ add_censoring <- function(data, times = NULL, rate = 0.1,
   out$transition[censored] <- NA
   if (keep_censoring_time) out$censoring_time <- cens
   rownames(out) <- NULL
+  # Record the step, so that summary() can report it and regeneration from the
+  # object is not silently a regeneration of the uncensored process.
+  if (!is.null(attr(out, "simpexp"))) {
+    attr(out, "simpexp")$censoring <- list(
+      rate = if (drawn) rate else NULL,
+      times = if (drawn) NULL else times,
+      keep_censoring_time = keep_censoring_time)
+  }
   out
 }
