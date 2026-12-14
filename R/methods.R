@@ -60,13 +60,19 @@ print.sim_df <- function(x, n = 6L, ...) {
     return(invisible(x))
   }
   cut <- spec$cut
-  cat(sprintf("<sim_df> %d subjects, %d episodes\n",
-    length(unique(x$id)), nrow(x)))
-  cat(sprintf("states: %s  |  transitions: %d  |  grid: [%s, %s], %d intervals\n",
+  # Dimensions of the object in hand, in the register of a dimension rather
+  # than of a description: rows are episodes, so they need no label. The
+  # subject count is deliberately not here -- it would be the count of the
+  # printed rows, which after any subsetting is not the count anyone means. It
+  # belongs in summary(), which is not applied to a subset.
+  cat(sprintf("# A sim_df: %d \u00d7 %d\n", nrow(x), ncol(x)))
+  # The specification is intrinsic structure: it stays true under subsetting,
+  # so unlike the dimensions it is not recomputed from the rows in hand.
+  cat(sprintf("# states: %s  |  transitions: %d  |  grid: [%s, %s], %d intervals\n",
     paste(levels(x$from), collapse = ", "), length(spec$transitions),
     format(cut[1L]), format(cut[length(cut)]), length(cut) - 1L))
   if (length(spec$censoring_states)) {
-    cat(sprintf("censoring states: %s\n",
+    cat(sprintf("# censoring states: %s\n",
       paste(spec$censoring_states, collapse = ", ")))
   }
   print(utils::head(as.data.frame(x), n), ...)

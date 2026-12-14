@@ -8,7 +8,9 @@ test_that("print stays compact on a large object", {
 
   out <- capture.output(print(sim))
   expect_lt(length(out), 20L)
-  expect_match(out[1L], "^<sim_df> 3000 subjects")
+  # the first line is the dimensions of the object in hand, nothing else
+  expect_match(out[1L],
+    paste0("^# A sim_df: ", nrow(sim), " \u00d7 ", ncol(sim), "$"))
   expect_true(any(grepl("more episodes", out)))
   # 2 header lines, then the frame's own header and `n` rows, then the footer
   short <- capture.output(print(sim, n = 2L))
@@ -16,12 +18,39 @@ test_that("print stays compact on a large object", {
   expect_match(short[length(short)], "more episodes")
 })
 
+test_that("the printed header describes the object in hand", {
+  set.seed(47)
+  sim <- sim_pexp_msm(
+    list(transition("healthy", "ill", ~ log(0.4) + 0.3 * x),
+         transition("ill", "dead",    ~ log(0.2)),
+         transition("healthy", "lost", ~ log(0.05))),
+    data.frame(x = rnorm(400)), cut = seq(0, 10, by = 0.5),
+    censoring_states = "lost")
+
+  dim_line <- function(d) capture.output(print(d))[1L]
+  expect_match(dim_line(sim), paste0("^# A sim_df: ", nrow(sim), " "))
+  expect_match(dim_line(head(sim, 3L)), "^# A sim_df: 3 ")
+  sub <- sim[sim$x > 0, ]
+  expect_match(dim_line(sub), paste0("^# A sim_df: ", nrow(sub), " "))
+
+  # no subject count anywhere in the header; that is summary()'s business
+  header <- capture.output(print(head(sim, 3L)))[1:3]
+  expect_false(any(grepl("subject", header)))
+  expect_true(any(grepl("subjects", capture.output(print(summary(sim))))))
+
+  # the specification is intrinsic, so it is identical before and after
+  expect_equal(capture.output(print(sim))[2:3],
+               capture.output(print(head(sim, 3L)))[2:3])
+  # and every header line is marked as not being data
+  expect_true(all(grepl("^# ", header)))
+})
+
 test_that("print falls back to a plain frame without the attribute", {
   set.seed(42)
   sim <- sim_pexp(~ log(0.3), data.frame(id = 1:10), cut = seq(0, 5, by = 0.5))
   bare <- sim[, c("id", "status"), drop = FALSE]
   expect_null(attr(bare, "simpexp"))
-  expect_false(any(grepl("<sim_df>", capture.output(print(bare)))))
+  expect_false(any(grepl("sim_df", capture.output(print(bare)))))
 })
 
 test_that("summary reports counts, sources and the classification", {
